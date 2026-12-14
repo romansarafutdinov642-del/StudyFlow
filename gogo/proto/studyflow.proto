@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package studyflow;
+option go_package = "studyflow/gen/studyflowpb";
+
+import "google/protobuf/timestamp.proto";
+
+service TaskService {
+  rpc GetTask (TaskRequest) returns (TaskReply);
+}
+
+service DependencyService {
+  rpc CanStart (TaskRequest) returns (CanStartReply);
+  rpc AddDependency (DependencyRequest) returns (DependencyReply);
+  rpc ListDependencies (TaskRequest) returns (DependenciesReply);
+}
+
+message TaskRequest {
+  int64 task_id = 1;
+}
+
+message TaskReply {
+  int64 id = 1;
+  string title = 2;
+  string status = 3;
+  google.protobuf.Timestamp deadline = 4;
+  int64 version = 5;
+}
+
+message CanStartReply {
+  bool allowed = 1;
+}
+
+message DependencyRequest {
+  int64 task_id = 1;
+  int64 depends_on_id = 2;
+}
+
+message DependencyReply {
+  int64 task_id = 1;
+  int64 depends_on_id = 2;
+}
+
+message DependenciesReply {
+  repeated DependencyReply dependencies = 1;
+}

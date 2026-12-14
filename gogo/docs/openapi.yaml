@@ -1,0 +1,338 @@
+openapi: 3.0.3
+info:
+  title: StudyFlow
+  version: 1.0.0
+  description: Управление задачами, зависимостями и напоминаниями о дедлайнах.
+servers:
+  - url: http://localhost:8080
+    description: Task Service
+tags:
+  - name: Задачи
+  - name: Зависимости
+  - name: Напоминания
+paths:
+  /tasks:
+    post:
+      tags: [Задачи]
+      summary: Создать задачу
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewTask'
+      responses:
+        '201':
+          description: Создана задача со статусом created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [Задачи]
+      summary: Получить список задач
+      responses:
+        '200':
+          description: Список задач
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /tasks/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TaskID'
+    get:
+      tags: [Задачи]
+      summary: Получить задачу по ID
+      responses:
+        '200':
+          $ref: '#/components/responses/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Задачи]
+      summary: Изменить название или дедлайн
+      description: Передайте одно или оба поля.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskChanges'
+            example:
+              title: Купить материалы для кухни
+      responses:
+        '200':
+          $ref: '#/components/responses/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /tasks/{id}/can-start:
+    parameters:
+      - $ref: '#/components/parameters/TaskID'
+    get:
+      tags: [Задачи]
+      summary: Проверить возможность старта задачи
+      description: Возвращает результат проверки и сохраняет текущий статус.
+      responses:
+        '200':
+          description: Можно ли начать задачу сейчас
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [allowed]
+                properties:
+                  allowed:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /tasks/{id}/start:
+    parameters:
+      - $ref: '#/components/parameters/TaskID'
+    post:
+      tags: [Задачи]
+      summary: Начать задачу после проверки зависимостей
+      responses:
+        '200':
+          $ref: '#/components/responses/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /tasks/{id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/TaskID'
+    post:
+      tags: [Задачи]
+      summary: Завершить задачу в работе
+      responses:
+        '200':
+          $ref: '#/components/responses/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /tasks/{id}/dependencies:
+    parameters:
+      - $ref: '#/components/parameters/TaskID'
+    post:
+      tags: [Зависимости]
+      summary: Добавить предыдущую задачу
+      description: Зависимости добавляются к задачам в статусе created.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [depends_on_id]
+              properties:
+                depends_on_id:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  example: 1
+      responses:
+        '201':
+          description: Зависимость добавлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dependency'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    get:
+      tags: [Зависимости]
+      summary: Получить список зависимостей задачи
+      responses:
+        '200':
+          description: Список предыдущих задач
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Dependency'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /reminders:
+    get:
+      tags: [Напоминания]
+      summary: Получить сохранённые напоминания
+      servers:
+        - url: http://localhost:8081
+          description: Reminder Service
+      responses:
+        '200':
+          description: Список напоминаний
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Reminder'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  parameters:
+    TaskID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+  schemas:
+    TaskChanges:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Купить материалы для ремонта
+        deadline:
+          type: string
+          format: date-time
+          example: '2035-01-15T15:00:00Z'
+    NewTask:
+      allOf:
+        - $ref: '#/components/schemas/TaskChanges'
+        - required: [title, deadline]
+    Task:
+      type: object
+      required: [id, title, status, deadline]
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        status:
+          type: string
+          enum: [created, in_progress, completed]
+        deadline:
+          type: string
+          format: date-time
+    Dependency:
+      type: object
+      required: [task_id, depends_on_id]
+      properties:
+        task_id:
+          type: integer
+          format: int64
+        depends_on_id:
+          type: integer
+          format: int64
+    Reminder:
+      type: object
+      required: [id, task_id, deadline, message, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        task_id:
+          type: integer
+          format: int64
+        deadline:
+          type: string
+          format: date-time
+        message:
+          type: string
+          example: 'Задача просрочена: Купить материалы для ремонта'
+        created_at:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+  responses:
+    Task:
+      description: Данные задачи
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Task'
+    BadRequest:
+      description: Неверный ID, JSON или значения полей
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Задача не найдена
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Неподходящий статус, невыполненная зависимость, дубликат или цикл
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unavailable:
+      description: Сервис gRPC временно недоступен
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
